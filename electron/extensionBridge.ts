@@ -8,7 +8,7 @@ export const DEFAULT_DEDUPE_COOLDOWN_MS = 5000;
 const HOST = '127.0.0.1';
 const MAX_BODY_BYTES = 64 * 1024;
 const MAX_URL_LENGTH = 8192;
-const ALLOWED_ORIGIN_RE = /^(?:chrome-extension|moz-extension|extension):\/\/[a-z0-9_-]+$/i;
+const ALLOWED_ORIGIN_RE = /^(?:chrome-extension|moz-extension|ms-browser-extension|safari-web-extension|extension):\/\/[a-z0-9_-]+$/i;
 
 export interface ExtensionDownloadPayload {
   url: string;

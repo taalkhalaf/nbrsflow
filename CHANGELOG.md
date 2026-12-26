@@ -2,6 +2,13 @@
 
 All notable changes to **nbrsflow** are documented in this file.
 
+## [0.2.13] - 2026-12-26
+### Fixed
+- **Cross-Browser Extension Support (Firefox + Chromium MV3):** Added `background.scripts` alongside `background.service_worker` and `browser_specific_settings.gecko` (`id` and `strict_min_version: "109.0"`) in `extension/manifest.json` so the same extension loads cleanly on Firefox as well as Chrome, Edge, Brave, Opera, and Vivaldi.
+- **Firefox Download Interception Fallback:** Guarded `chrome.downloads.onDeterminingFilename` and added a `downloads.onCreated` fallback (`state === 'in_progress'`) in `extension/background.js`, plus `chrome.runtime.getURL()` for notification icons.
+- **Browser Default `User-Agent` for Direct & Clipboard Downloads:** Configured `DEFAULT_BROWSER_USER_AGENT` for both `aria2c.exe` (`--user-agent=...`) and the Node HTTP/HTTPS fallback engine (with `Accept: */*`) to prevent servers and CDNs from rejecting `aria2/1.37.0` or returning HTML error/challenge pages.
+- **Extension Bridge & Popup Polish:** Expanded `ALLOWED_ORIGIN_RE` in `electron/extensionBridge.ts` to allow `ms-browser-extension` and `safari-web-extension`, and changed `excludedInput` in `extension/popup.html` from `type="url"` to `type="text"`.
+
 ## [0.2.12] - 2026-11-25
 ### Added & Improved
 - **First-Run Setup Wizard (`SetupWizardModal.tsx`):** Guides new users through selecting/initializing the main downloads & files folder, default interface mode (`default`, `downloads`, `files`), language, clipboard monitor, auto-organize, and automatic update checks, and can be reopened anytime from Settings -> System.

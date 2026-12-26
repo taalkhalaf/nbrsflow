@@ -3,7 +3,7 @@
 > **Windows Desktop Download Manager (`aria2`) & Dual-Pane File Explorer**  
 > **تطبيق سطح مكتب لويندوز يجمع بين مدير تحميلات مبني على `aria2` ومستكشف ملفات مزدوج اللوحة.**
 
-[![Version](https://img.shields.io/badge/Version-0.2.12-D6D9DE.svg?labelColor=171C23&color=3B434D)](https://github.com/taalkhalaf/nbrsflow/releases/latest)
+[![Version](https://img.shields.io/badge/Version-0.2.13-D6D9DE.svg?labelColor=171C23&color=3B434D)](https://github.com/taalkhalaf/nbrsflow/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011%20(x64)-0078D6.svg)]()
 [![Author](https://img.shields.io/badge/Author-nbrs-green.svg)]()
@@ -12,9 +12,9 @@
 
 ## Download | التحميل المباشر (Windows x64)
 
-- **التحميل المباشر لآخر إصدار (`v0.2.12`):** [**nbrsflow-setup-0.2.12.exe**](https://github.com/taalkhalaf/nbrsflow/releases/latest/download/nbrsflow-setup-0.2.12.exe)
+- **التحميل المباشر لآخر إصدار (`v0.2.13`):** [**nbrsflow-setup-0.2.13.exe**](https://github.com/taalkhalaf/nbrsflow/releases/latest/download/nbrsflow-setup-0.2.13.exe)
 - **صفحة الإصدارات الرسمية:** [GitHub Releases (Latest)](https://github.com/taalkhalaf/nbrsflow/releases/latest)
-- **Direct Download (`v0.2.12` Installer):** [**nbrsflow-setup-0.2.12.exe**](https://github.com/taalkhalaf/nbrsflow/releases/latest/download/nbrsflow-setup-0.2.12.exe) | [All Releases](https://github.com/taalkhalaf/nbrsflow/releases/latest)
+- **Direct Download (`v0.2.13` Installer):** [**nbrsflow-setup-0.2.13.exe**](https://github.com/taalkhalaf/nbrsflow/releases/latest/download/nbrsflow-setup-0.2.13.exe) | [All Releases](https://github.com/taalkhalaf/nbrsflow/releases/latest)
 
 ---
 
@@ -80,7 +80,7 @@ npm run build        # Build renderer (dist/) and Electron main/preload (dist-el
 npm run dist         # Package Windows x64 installer & unpacked app into release/
 ```
 Generated artifacts in `release/` (git-ignored):
-- `release/nbrsflow-setup-0.2.12.exe` (NSIS Windows installer)
+- `release/nbrsflow-setup-0.2.13.exe` (NSIS Windows installer)
 - `release/win-unpacked/nbrsflow.exe` (Unpacked executable with bundled `resources/bin/win32/aria2c.exe`)
 
 ---

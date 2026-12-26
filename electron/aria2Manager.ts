@@ -162,6 +162,9 @@ const LARGE_EXPECTED_EXTENSIONS = new Set([
 const MIN_EXPECTED_BINARY_BYTES = 16 * 1024;
 const MAX_HTML_SNIFF_BYTES = 64 * 1024;
 
+export const DEFAULT_BROWSER_USER_AGENT =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+
 /**
  * Inspects a completed download on disk to detect suspiciously small files or
  * HTML error pages saved under a non-HTML filename (e.g. expired link / 403 page).
@@ -514,6 +517,7 @@ export class Aria2Manager implements IAria2Engine {
       '--allow-overwrite=true',
       '--content-disposition-default-utf8=true',
       '--file-allocation=none',
+      `--user-agent=${DEFAULT_BROWSER_USER_AGENT}`,
       '--quiet=true',
       `--stop-with-process=${process.pid}`
     ];
@@ -1206,7 +1210,8 @@ export class Aria2Manager implements IAria2Engine {
     const mod = parsed.protocol === 'https:' ? https : http;
     const reqOpts = this.requestOptionsMap.get(item.id);
     const headers: Record<string, string> = {
-      'User-Agent': reqOpts?.userAgent || `nbrsflow/${this.appVersion}`
+      'User-Agent': reqOpts?.userAgent || DEFAULT_BROWSER_USER_AGENT,
+      'Accept': '*/*'
     };
     if (reqOpts?.referrer) headers['Referer'] = reqOpts.referrer;
     if (reqOpts?.cookie) headers['Cookie'] = reqOpts.cookie;

@@ -7,7 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
-const { Aria2Manager } = require('../dist-electron/electron/aria2Manager.js');
+const { Aria2Manager, DEFAULT_BROWSER_USER_AGENT } = require('../dist-electron/electron/aria2Manager.js');
 const {
   ExtensionBridgeServer,
   validateExtensionUrl,
@@ -90,6 +90,8 @@ function startFileServer() {
     assert.ok(manifest.permissions.includes('storage'));
     assert.ok(manifest.host_permissions.includes('http://127.0.0.1/*'));
     assert.ok(fs.existsSync(path.join(extDir, manifest.background.service_worker)));
+    assert.ok(Array.isArray(manifest.background.scripts) && manifest.background.scripts.includes('background.js'));
+    assert.ok(manifest.browser_specific_settings?.gecko?.id);
     assert.ok(fs.existsSync(path.join(extDir, manifest.action.default_popup)));
     for (const iconRel of Object.values(manifest.icons)) {
       const iconBuf = fs.readFileSync(path.join(extDir, iconRel));
@@ -317,6 +319,61 @@ function startFileServer() {
     await suggestPromise;
     assert.ok(Date.now() - tStart < 1500, 'did not wait for 30s confirmation timeout');
     ok('background.js resolves confirmation immediately and calls suggest() when popup window is closed');
+
+    // 9b. Firefox simulation: no downloads.onDeterminingFilename -> falls back to downloads.onCreated
+    let onCreatedCb = null;
+    const ffCanceled = [];
+    const ffMock = {
+      storage: {
+        local: {
+          get: async () => ({ enabled: true, confirmBeforeSend: false, port: st.port, lang: 'en', lastNotice: null, recentSentUrls: {} }),
+          set: async () => {}
+        },
+        onChanged: { addListener: () => {} }
+      },
+      action: { setBadgeText: () => {}, setBadgeBackgroundColor: () => {} },
+      contextMenus: { removeAll: (cb) => cb?.(), create: () => {}, onClicked: { addListener: () => {} } },
+      runtime: {
+        lastError: null,
+        getURL: (p) => `moz-extension://test/${p}`,
+        onInstalled: { addListener: () => {} },
+        onStartup: { addListener: () => {} },
+        onMessage: { addListener: () => {} }
+      },
+      downloads: {
+        onCreated: { addListener: (cb) => { onCreatedCb = cb; } },
+        cancel: async (id) => { ffCanceled.push(id); },
+        erase: async () => {}
+      },
+      windows: { create: () => {}, remove: () => {}, onRemoved: { addListener: () => {} } },
+      notifications: { create: () => {} },
+      cookies: { getAll: async () => [] }
+    };
+    vm.runInNewContext(bgSrc, {
+      chrome: ffMock,
+      fetch,
+      URL,
+      URLSearchParams,
+      AbortController,
+      navigator: { userAgent: 'FirefoxTest/130.0' },
+      setTimeout,
+      clearTimeout,
+      console
+    });
+    assert.equal(typeof onCreatedCb, 'function', 'Firefox onCreated fallback registered');
+    onCreatedCb({ id: 505, url: `http://127.0.0.1:${fileSrv.port}/ff-sample.bin`, filename: 'ff-sample.bin' });
+    await waitFor(() => ffCanceled.includes(505), 'Firefox onCreated intercepted and canceled browser download', 3000);
+    ok('background.js works on Firefox without downloads.onDeterminingFilename (uses downloads.onCreated)');
+
+    // 9c. Direct download without explicit userAgent sends DEFAULT_BROWSER_USER_AGENT (not aria2/x.y.z)
+    const defaultUaUrl = `http://127.0.0.1:${fileSrv.port}/default-ua.bin`;
+    await aria2.addDownload(defaultUaUrl, scratch, 'default-ua.bin');
+    const defaultUaFile = path.join(scratch, 'default-ua.bin');
+    await waitFor(() => fs.existsSync(defaultUaFile) && fs.statSync(defaultUaFile).size === fileSrv.size, 'default UA download completed');
+    const defaultUaHdr = fileSrv.seenHeaders.find((h) => h.url === '/default-ua.bin');
+    assert.ok(defaultUaHdr, 'HTTP server saw default UA download request');
+    assert.equal(defaultUaHdr.userAgent, DEFAULT_BROWSER_USER_AGENT);
+    ok('Direct downloads without explicit User-Agent send browser default User-Agent instead of aria2 default');
 
     // 10. Auto-port sync, MV3 chrome.storage.local cooldown persistence, sendDirectUrl & noise filtering
     const bridgeSync = new ExtensionBridgeServer({

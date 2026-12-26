@@ -371,9 +371,12 @@ async function askUserConfirmation({ url, fileName, lang }) {
 
 function notifyUser(title, message) {
   try {
+    const iconUrl = typeof chrome.runtime?.getURL === 'function'
+      ? chrome.runtime.getURL('icons/icon128.png')
+      : 'icons/icon128.png';
     chrome.notifications.create({
       type: 'basic',
-      iconUrl: 'icons/icon128.png',
+      iconUrl,
       title,
       message
     });
@@ -484,89 +487,103 @@ chrome.contextMenus.onClicked.addListener(async (info) => {
   }
 });
 
-chrome.downloads.onDeterminingFilename.addListener((downloadItem, suggest) => {
-  // Handle asynchronously so we can safely fall back to suggest() if nbrsflow is offline.
-  (async () => {
-    try {
-      const s = await getSettings();
-      const targetUrl = downloadItem.finalUrl || downloadItem.url;
-
-      if (
-        !s.enabled ||
-        !isInterceptableUrl(targetUrl, s.port) ||
-        isDomainExcluded(targetUrl, s.excludedDomains) ||
-        isDomainExcluded(downloadItem.referrer, s.excludedDomains) ||
-        isNoisyOrTrackingDownload(downloadItem, targetUrl)
-      ) {
-        suggest();
-        return;
-      }
-
-      if (await isWithinCooldown(targetUrl)) {
-        suggest();
-        try {
-          await chrome.downloads.cancel(downloadItem.id);
-          await chrome.downloads.erase({ id: downloadItem.id });
-        } catch {
-          // Ignore if already cancelled
-        }
-        return;
-      }
-
-      if (s.confirmBeforeSend) {
-        const approved = await askUserConfirmation({
-          url: targetUrl,
-          fileName: downloadItem.filename || '',
-          lang: s.lang
-        });
-        if (!approved) {
-          suggest();
-          return;
-        }
-      }
-
-      try {
-        await markSentUrl(targetUrl);
-        const result = await sendToNbrsflow({
-          url: targetUrl,
-          fileName: downloadItem.filename || '',
-          referrer: downloadItem.referrer || '',
-          port: s.port,
-          settings: s
-        });
-
-        // Let Chrome finish determining filename then cancel & erase its duplicate download.
-        suggest();
-        try {
-          await chrome.downloads.cancel(downloadItem.id);
-          await chrome.downloads.erase({ id: downloadItem.id });
-        } catch {
-          // Ignore if already cancelled
-        }
-
-        const sentMsg = formatAcceptedNotice(result, downloadItem.filename || targetUrl, s.lang);
-        await recordNotice('ok', sentMsg);
-        if (!result.deduplicated) {
-          flashSentBadge(s.enabled);
-          notifyUser('nbrsflow', sentMsg);
-        }
-      } catch (err) {
-        // Do not lose the link or hang the browser: let the browser complete the download normally.
-        suggest();
-        const isRejected = typeof err?.httpStatus === 'number';
-        const msg = isRejected
-          ? (s.lang === 'en' ? `nbrsflow rejected link — browser continued download.` : `تعذر قبول الرابط في nbrsflow — أكمل المتصفح التحميل.`)
-          : (s.lang === 'en' ? 'nbrsflow offline — browser continued download.' : 'nbrsflow غير متصل — أكمل المتصفح التحميل بشكل طبيعي.');
-        await recordNotice('fallback', msg);
-        notifyUser('nbrsflow', msg);
-      }
-    } catch {
+async function handleInterceptedDownload(downloadItem, suggest) {
+  const safeSuggest = () => {
+    if (typeof suggest === 'function') {
       try { suggest(); } catch { /* ignore */ }
     }
-  })();
+  };
+  try {
+    const s = await getSettings();
+    const targetUrl = downloadItem.finalUrl || downloadItem.url;
 
-  return true;
-});
+    if (
+      !s.enabled ||
+      !isInterceptableUrl(targetUrl, s.port) ||
+      isDomainExcluded(targetUrl, s.excludedDomains) ||
+      isDomainExcluded(downloadItem.referrer, s.excludedDomains) ||
+      isNoisyOrTrackingDownload(downloadItem, targetUrl)
+    ) {
+      safeSuggest();
+      return;
+    }
+
+    if (await isWithinCooldown(targetUrl)) {
+      safeSuggest();
+      try {
+        await chrome.downloads.cancel(downloadItem.id);
+        await chrome.downloads.erase({ id: downloadItem.id });
+      } catch {
+        // Ignore if already cancelled
+      }
+      return;
+    }
+
+    if (s.confirmBeforeSend) {
+      const approved = await askUserConfirmation({
+        url: targetUrl,
+        fileName: downloadItem.filename || '',
+        lang: s.lang
+      });
+      if (!approved) {
+        safeSuggest();
+        return;
+      }
+    }
+
+    try {
+      await markSentUrl(targetUrl);
+      const result = await sendToNbrsflow({
+        url: targetUrl,
+        fileName: downloadItem.filename || '',
+        referrer: downloadItem.referrer || '',
+        port: s.port,
+        settings: s
+      });
+
+      // Let the browser finish determining filename then cancel & erase its duplicate download.
+      safeSuggest();
+      try {
+        await chrome.downloads.cancel(downloadItem.id);
+        await chrome.downloads.erase({ id: downloadItem.id });
+      } catch {
+        // Ignore if already cancelled
+      }
+
+      const sentMsg = formatAcceptedNotice(result, downloadItem.filename || targetUrl, s.lang);
+      await recordNotice('ok', sentMsg);
+      if (!result.deduplicated) {
+        flashSentBadge(s.enabled);
+        notifyUser('nbrsflow', sentMsg);
+      }
+    } catch (err) {
+      // Do not lose the link or hang the browser: let the browser complete the download normally.
+      safeSuggest();
+      const isRejected = typeof err?.httpStatus === 'number';
+      const msg = isRejected
+        ? (s.lang === 'en' ? `nbrsflow rejected link — browser continued download.` : `تعذر قبول الرابط في nbrsflow — أكمل المتصفح التحميل.`)
+        : (s.lang === 'en' ? 'nbrsflow offline — browser continued download.' : 'nbrsflow غير متصل — أكمل المتصفح التحميل بشكل طبيعي.');
+      await recordNotice('fallback', msg);
+      notifyUser('nbrsflow', msg);
+    }
+  } catch {
+    safeSuggest();
+  }
+}
+
+if (chrome.downloads?.onDeterminingFilename) {
+  chrome.downloads.onDeterminingFilename.addListener((downloadItem, suggest) => {
+    // Handle asynchronously so we can safely fall back to suggest() if nbrsflow is offline.
+    void handleInterceptedDownload(downloadItem, suggest);
+    return true;
+  });
+} else if (chrome.downloads?.onCreated) {
+  // Firefox does not support downloads.onDeterminingFilename; intercept via onCreated instead.
+  chrome.downloads.onCreated.addListener((downloadItem) => {
+    if (downloadItem?.state && downloadItem.state !== 'in_progress') return;
+    void handleInterceptedDownload(downloadItem);
+  });
+}
 
 chrome.windows.onRemoved.addListener((winId) => {
   const finish = pendingConfirmWindows.get(winId);

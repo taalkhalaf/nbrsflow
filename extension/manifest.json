@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "nbrsflow Download Catcher",
-  "version": "0.2.12",
+  "version": "0.2.13",
   "description": "Intercept browser downloads and direct links and send them directly to nbrsflow (aria2).",
   "permissions": [
     "downloads",
@@ -19,7 +19,14 @@
     "https://*/*"
   ],
   "background": {
-    "service_worker": "background.js"
+    "service_worker": "background.js",
+    "scripts": ["background.js"]
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "nbrsflow@taalkhalaf.github.io",
+      "strict_min_version": "109.0"
+    }
   },
   "action": {
     "default_popup": "popup.html",
